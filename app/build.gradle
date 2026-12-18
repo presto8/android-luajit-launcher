@@ -14,6 +14,8 @@ android {
 
     defaultConfig {
         applicationId "org.koreader.launcher"
+        // Optional suffix (-PappIdSuffix=.pk) so a side-by-side build can coexist with KOReader.
+        applicationIdSuffix project.findProperty('appIdSuffix') ?: ''
         versionName versName
         minSdkVersion rootProject.ext.minSdk
         targetSdkVersion rootProject.ext.targetSdk
