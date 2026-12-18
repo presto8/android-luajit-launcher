@@ -26,6 +26,7 @@ interface LuaInterface {
     fun getFilePathFromIntent(): String?
     fun getFlavor(): String
     fun getLastImportedPath(): String?
+    fun getPendingSafDocument(): String?
     fun getLightDialogState(): Int
     fun getName(): String
     fun getNetworkInfo(): String
@@ -71,6 +72,8 @@ interface LuaInterface {
     fun requestIgnoreBatteryOptimizations(rationale: String, okButton: String, cancelButton: String)
     fun requestWriteSystemSettings(rationale: String, okButton: String, cancelButton: String)
     fun safFilePicker(path: String?): Boolean
+    fun safOpenDocument(): Boolean
+    fun isScopedStorage(): Boolean
     fun sendText(text: String, reason: String? = null, title: String? = null, mimetype: String? = null)
     fun setFullscreen(enabled: Boolean)
     fun setClipboardText(text: String)

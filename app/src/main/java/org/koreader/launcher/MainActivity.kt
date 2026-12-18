@@ -45,6 +45,11 @@ class MainActivity : NativeActivity(), LuaInterface,
     // Path of last file imported
     private var lastImportedPath: String? = null
 
+    // Scoped storage: last document opened via SAF, as "fd|display name" (consumed by Lua).
+    // The ParcelFileDescriptors are kept open for the lifetime of the process.
+    private var pendingSafDocument: String? = null
+    private val safDescriptors = mutableListOf<ParcelFileDescriptor>()
+
     // Device cutout - only used on API 28+
     private var topInsetHeight: Int = 0
 
@@ -71,6 +76,7 @@ class MainActivity : NativeActivity(), LuaInterface,
         private const val TAG_SURFACE = "Surface"
         private const val MANDATORY_PERMISSIONS_ID = 1
         private const val ACTION_SAF_FILEPICKER_ID = 2
+        private const val ACTION_SAF_OPEN_ID = 3
         private val BATTERY_FILTER = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
 
         @JvmStatic
@@ -228,6 +234,10 @@ class MainActivity : NativeActivity(), LuaInterface,
     /* Called on activity result, available from KitKat onwards */
     @TargetApi(19)
     override fun onActivityResult(requestCode: Int, resultCode: Int, resultData: Intent?) {
+        if (requestCode == ACTION_SAF_OPEN_ID && resultCode == Activity.RESULT_OK) {
+            resultData?.data?.let { uri -> registerSafDocument(uri) }
+            return
+        }
         if (requestCode == ACTION_SAF_FILEPICKER_ID && resultCode == Activity.RESULT_OK) {
             val importPath = lastImportedPath ?: return
             resultData?.let {
@@ -676,6 +686,54 @@ class MainActivity : NativeActivity(), LuaInterface,
         } ?: false
     }
 
+    /* Scoped storage: let the user pick a document; Lua later gets "fd|name" from
+     * getPendingSafDocument() and opens it through the native /saf/ shim. */
+    override fun safOpenDocument(): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            }
+            startActivityForResult(intent, ACTION_SAF_OPEN_ID)
+            true
+        } catch (e: Exception) {
+            Log.e(tag, "safOpenDocument: $e")
+            false
+        }
+    }
+
+    override fun getPendingSafDocument(): String? {
+        val current = pendingSafDocument
+        pendingSafDocument = null
+        return current
+    }
+
+    override fun isScopedStorage(): Boolean {
+        return BuildConfig.SCOPED_STORAGE
+    }
+
+    private fun registerSafDocument(uri: Uri) {
+        try {
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (e: SecurityException) {
+                Log.w(tag, "no persistable grant for $uri")
+            }
+            val name = contentResolver.query(uri,
+                arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            } ?: "document"
+            val pfd = contentResolver.openFileDescriptor(uri, "r") ?: return
+            safDescriptors.add(pfd)
+            pendingSafDocument = "${pfd.fd}|$name"
+            Log.i(tag, "SAF document ready: fd=${pfd.fd} name=$name uri=$uri")
+        } catch (e: Exception) {
+            Log.e(tag, "registerSafDocument($uri): $e")
+        }
+    }
+
     override fun sendText(text: String, reason: String?, title: String?, mimetype: String?) {
         val sendIntent: Intent = Intent().apply {
             action = Intent.ACTION_SEND
@@ -795,6 +853,7 @@ class MainActivity : NativeActivity(), LuaInterface,
 
     @Suppress("NewApi")
     private fun hasMandatoryPermissions(): Boolean {
+        if (BuildConfig.SCOPED_STORAGE) return true
         return if (MainApp.isAtLeastApi(Build.VERSION_CODES.R)) {
             Environment.isExternalStorageManager()
         } else {

@@ -93,7 +93,12 @@ class MainApp : Application() {
     override fun onCreate() {
         super.onCreate()
         assets_path = filesDir.absolutePath
-        storage_path = Environment.getExternalStorageDirectory().absolutePath
+        storage_path = if (BuildConfig.SCOPED_STORAGE) {
+            // App-specific external storage: path access without any storage permission.
+            (getExternalFilesDir(null) ?: filesDir).absolutePath
+        } else {
+            Environment.getExternalStorageDirectory().absolutePath
+        }
         app_storage_path = String.format("%s%s%s", storage_path, File.separator, NAME.lowercase())
         crash_report_path = String.format("%s%s%s", cacheDir, File.separator, "crash.log")
         targetSdk = applicationContext.applicationInfo.targetSdkVersion

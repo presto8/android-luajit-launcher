@@ -1710,6 +1710,43 @@ local function run(android_app_state)
         end)
     end
 
+    android.isScopedStorage = function()
+        return JNI:context(android.app.activity.vm, function(jni)
+            return jni:callBooleanMethod(
+                android.app.activity.clazz,
+                "isScopedStorage",
+                "()Z"
+            )
+        end)
+    end
+
+    -- Scoped storage: open the system document picker (result arrives asynchronously).
+    android.safOpenDocument = function()
+        return JNI:context(android.app.activity.vm, function(jni)
+            return jni:callBooleanMethod(
+                android.app.activity.clazz,
+                "safOpenDocument",
+                "()Z"
+            )
+        end)
+    end
+
+    -- Returns fd (number), display name of the document picked via safOpenDocument, or nil.
+    android.getPendingSafDocument = function()
+        local s = JNI:context(android.app.activity.vm, function(jni)
+            local js = jni:callObjectMethod(
+                android.app.activity.clazz,
+                "getPendingSafDocument",
+                "()Ljava/lang/String;"
+            )
+            if js ~= nil then return jni:to_string(js) end
+        end)
+        if s then
+            local fd, name = s:match("^(%d+)|(.*)$")
+            if fd then return tonumber(fd), name end
+        end
+    end
+
     android.isPathInsideSandbox = function(path)
         if not path then return end
         return JNI:context(android.app.activity.vm, function(jni)
