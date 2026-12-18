@@ -1747,6 +1747,42 @@ local function run(android_app_state)
         end
     end
 
+    -- Scoped storage library folders (persisted tree grants, browsed as /saf/<Folder>/...).
+    android.addLibraryFolder = function()
+        return JNI:context(android.app.activity.vm, function(jni)
+            return jni:callBooleanMethod(android.app.activity.clazz, "addLibraryFolder", "()Z")
+        end)
+    end
+
+    android.removeLibraryFolder = function(name)
+        return JNI:context(android.app.activity.vm, function(jni)
+            local jname = jni.env[0].NewStringUTF(jni.env, name)
+            local ok = jni:callBooleanMethod(android.app.activity.clazz, "removeLibraryFolder",
+                "(Ljava/lang/String;)Z", jname)
+            jni.env[0].DeleteLocalRef(jni.env, jname)
+            return ok
+        end)
+    end
+
+    android.getLibraryFolders = function()
+        local s = JNI:context(android.app.activity.vm, function(jni)
+            local js = jni:callObjectMethod(android.app.activity.clazz, "getLibraryFolders",
+                "()Ljava/lang/String;")
+            if js ~= nil then return jni:to_string(js) end
+        end)
+        local folders = {}
+        for name in (s or ""):gmatch("[^\n]+") do
+            table.insert(folders, name)
+        end
+        return folders
+    end
+
+    android.consumeLibraryChanged = function()
+        return JNI:context(android.app.activity.vm, function(jni)
+            return jni:callBooleanMethod(android.app.activity.clazz, "consumeLibraryChanged", "()Z")
+        end)
+    end
+
     android.isPathInsideSandbox = function(path)
         if not path then return end
         return JNI:context(android.app.activity.vm, function(jni)

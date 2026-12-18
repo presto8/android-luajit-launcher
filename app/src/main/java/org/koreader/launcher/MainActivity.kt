@@ -49,6 +49,7 @@ class MainActivity : NativeActivity(), LuaInterface,
     // The ParcelFileDescriptors are kept open for the lifetime of the process.
     private var pendingSafDocument: String? = null
     private val safDescriptors = mutableListOf<ParcelFileDescriptor>()
+    private val safLibrary by lazy { SafLibrary(this) }
 
     // Device cutout - only used on API 28+
     private var topInsetHeight: Int = 0
@@ -77,6 +78,7 @@ class MainActivity : NativeActivity(), LuaInterface,
         private const val MANDATORY_PERMISSIONS_ID = 1
         private const val ACTION_SAF_FILEPICKER_ID = 2
         private const val ACTION_SAF_OPEN_ID = 3
+        private const val ACTION_SAF_TREE_ID = 4
         private val BATTERY_FILTER = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
 
         @JvmStatic
@@ -236,6 +238,10 @@ class MainActivity : NativeActivity(), LuaInterface,
     override fun onActivityResult(requestCode: Int, resultCode: Int, resultData: Intent?) {
         if (requestCode == ACTION_SAF_OPEN_ID && resultCode == Activity.RESULT_OK) {
             resultData?.data?.let { uri -> registerSafDocument(uri) }
+            return
+        }
+        if (requestCode == ACTION_SAF_TREE_ID && resultCode == Activity.RESULT_OK) {
+            resultData?.data?.let { uri -> safLibrary.onTreePicked(uri) }
             return
         }
         if (requestCode == ACTION_SAF_FILEPICKER_ID && resultCode == Activity.RESULT_OK) {
@@ -713,6 +719,37 @@ class MainActivity : NativeActivity(), LuaInterface,
     override fun isScopedStorage(): Boolean {
         return BuildConfig.SCOPED_STORAGE
     }
+
+    /* Scoped storage library folders (persisted tree grants), see SafLibrary. */
+    override fun addLibraryFolder(): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+            }
+            startActivityForResult(intent, ACTION_SAF_TREE_ID)
+            true
+        } catch (e: Exception) {
+            Log.e(tag, "addLibraryFolder: $e")
+            false
+        }
+    }
+
+    override fun removeLibraryFolder(name: String): Boolean = safLibrary.remove(name)
+
+    override fun getLibraryFolders(): String = safLibrary.roots().keys.joinToString("\n")
+
+    override fun consumeLibraryChanged(): Boolean {
+        val c = safLibrary.changed
+        safLibrary.changed = false
+        return c
+    }
+
+    // Called from native code (koreader-base safshim.c) on the native thread.
+    override fun safStat(path: String): String? = safLibrary.stat(path)
+    override fun safList(path: String): String? = safLibrary.list(path)
+    override fun safOpen(path: String): Int = safLibrary.open(path)
 
     private fun registerSafDocument(uri: Uri) {
         try {
