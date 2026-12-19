@@ -725,6 +725,7 @@ class MainActivity : NativeActivity(), LuaInterface,
         return try {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
                     Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
                     Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
             }
@@ -749,7 +750,10 @@ class MainActivity : NativeActivity(), LuaInterface,
     // Called from native code (koreader-base safshim.c) on the native thread.
     override fun safStat(path: String): String? = safLibrary.stat(path)
     override fun safList(path: String): String? = safLibrary.list(path)
-    override fun safOpen(path: String): Int = safLibrary.open(path)
+    override fun safOpen(path: String, flags: Int): Int = safLibrary.open(path, flags)
+    override fun safMkdir(path: String): Int = safLibrary.mkdir(path)
+    override fun safDelete(path: String, dir: Boolean): Int = safLibrary.delete(path, dir)
+    override fun safRename(from: String, to: String): Int = safLibrary.rename(from, to)
 
     private fun registerSafDocument(uri: Uri) {
         try {

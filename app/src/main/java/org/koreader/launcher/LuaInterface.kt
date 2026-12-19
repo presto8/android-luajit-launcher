@@ -80,7 +80,10 @@ interface LuaInterface {
     fun consumeLibraryChanged(): Boolean
     fun safStat(path: String): String?
     fun safList(path: String): String?
-    fun safOpen(path: String): Int
+    fun safOpen(path: String, flags: Int): Int
+    fun safMkdir(path: String): Int
+    fun safDelete(path: String, dir: Boolean): Int
+    fun safRename(from: String, to: String): Int
     fun sendText(text: String, reason: String? = null, title: String? = null, mimetype: String? = null)
     fun setFullscreen(enabled: Boolean)
     fun setClipboardText(text: String)
