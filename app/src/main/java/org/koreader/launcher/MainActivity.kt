@@ -1,6 +1,5 @@
 package org.koreader.launcher
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.annotation.TargetApi
 import android.app.Activity
@@ -75,7 +74,6 @@ class MainActivity : NativeActivity(), LuaInterface,
 
     companion object {
         private const val TAG_SURFACE = "Surface"
-        private const val MANDATORY_PERMISSIONS_ID = 1
         private const val ACTION_SAF_FILEPICKER_ID = 2
         private const val ACTION_SAF_OPEN_ID = 3
         private const val ACTION_SAF_TREE_ID = 4
@@ -148,10 +146,6 @@ class MainActivity : NativeActivity(), LuaInterface,
             "native orientation: %s", if (this.screenIsLandscape) "landscape" else "portrait"))
 
         registerReceiver(event, event.filter)
-
-        if (!hasMandatoryPermissions()) {
-            requestMandatoryPermissions()
-        }
     }
 
     /* Called when the activity has become visible. */
@@ -217,22 +211,6 @@ class MainActivity : NativeActivity(), LuaInterface,
         setIntent(intent)
     }
 
-    /* Called on permission result */
-    override fun onRequestPermissionsResult(requestCode: Int, permissions:
-        Array<String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == MANDATORY_PERMISSIONS_ID) {
-            for (i in permissions.indices) {
-                if (grantResults[i] != PackageManager.PERMISSION_GRANTED) {
-                    Log.e(tag, "mandatory permission rejected: ${permissions[i]}. Bye!")
-                    Toast.makeText(this, resources.getString(R.string.error_no_permissions),
-                        Toast.LENGTH_SHORT).show()
-                    finish()
-                }
-            }
-        }
-    }
-
     /* Called on activity result, available from KitKat onwards */
     @TargetApi(19)
     override fun onActivityResult(requestCode: Int, resultCode: Int, resultData: Intent?) {
@@ -281,10 +259,10 @@ class MainActivity : NativeActivity(), LuaInterface,
         MainApp.crashReport(applicationContext)
     }
 
+    /* Called from native code (jni_helper.c) before starting Lua. No storage permission is
+     * needed: books come through the Storage Access Framework. */
     @Suppress("unused")
-    fun hasRequiredPermissions(): Boolean {
-        return hasMandatoryPermissions()
-    }
+    fun hasRequiredPermissions(): Boolean = true
 
     /*---------------------------------------------------------------
      *             override methods used by lua/JNI                *
@@ -716,9 +694,7 @@ class MainActivity : NativeActivity(), LuaInterface,
         return current
     }
 
-    override fun isScopedStorage(): Boolean {
-        return BuildConfig.SCOPED_STORAGE
-    }
+    override fun isScopedStorage(): Boolean = true
 
     /* Scoped storage library folders (persisted tree grants), see SafLibrary. */
     override fun addLibraryFolder(): Boolean {
@@ -889,34 +865,6 @@ class MainActivity : NativeActivity(), LuaInterface,
             }
         } else {
             return 0
-        }
-    }
-
-    @Suppress("NewApi")
-    private fun hasMandatoryPermissions(): Boolean {
-        if (BuildConfig.SCOPED_STORAGE) return true
-        return if (MainApp.isAtLeastApi(Build.VERSION_CODES.R)) {
-            Environment.isExternalStorageManager()
-        } else {
-            (ContextCompat.checkSelfPermission(this,
-                Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED)
-        }
-    }
-
-    @Suppress("NewApi")
-    private fun requestMandatoryPermissions() {
-        if (MainApp.isAtLeastApi(Build.VERSION_CODES.R)) {
-            val intent = Intent().apply {
-                action = Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION
-                data = Uri.fromParts("package", packageName, null)
-            }
-            requestSpecialPermission(intent,
-                resources.getString(R.string.permission_manage_storage),
-                null, null)
-        } else {
-            ActivityCompat.requestPermissions(this,
-                arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
-                MANDATORY_PERMISSIONS_ID)
         }
     }
 

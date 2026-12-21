@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.os.Environment
 import android.os.StrictMode
 import java.io.BufferedReader
 import java.io.File
@@ -93,12 +92,8 @@ class MainApp : Application() {
     override fun onCreate() {
         super.onCreate()
         assets_path = filesDir.absolutePath
-        storage_path = if (BuildConfig.SCOPED_STORAGE) {
-            // App-specific external storage: path access without any storage permission.
-            (getExternalFilesDir(null) ?: filesDir).absolutePath
-        } else {
-            Environment.getExternalStorageDirectory().absolutePath
-        }
+        // App-specific external storage: path access without any storage permission.
+        storage_path = (getExternalFilesDir(null) ?: filesDir).absolutePath
         app_storage_path = String.format("%s%s%s", storage_path, File.separator, NAME.lowercase())
         crash_report_path = String.format("%s%s%s", cacheDir, File.separator, "crash.log")
         targetSdk = applicationContext.applicationInfo.targetSdkVersion

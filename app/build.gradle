@@ -27,21 +27,12 @@ android {
         buildConfigField "boolean", "SUPPORTS_RUNTIME_CHANGES", "false"
 
         buildConfigField "String", "SEVENZIP_LIB", '"' + sevenZipLib + '"'
-        // -PscopedStorage=true: no All-files access; data lives in getExternalFilesDir(),
-        // books are opened through the Storage Access Framework (fd-based).
-        buildConfigField "boolean", "SCOPED_STORAGE", (project.findProperty('scopedStorage') ?: 'false')
     }
 
     sourceSets {
         main {
             assets.srcDirs = [ '../assets', assetsPath ]
             jniLibs.srcDirs = [ libsPath ]
-        }
-        if ((project.findProperty('scopedStorage') ?: 'false') == 'true') {
-            // Overlay manifest that removes the broad storage permissions.
-            // Gradle doesn't merge two "main" manifests, so it goes in as the release/debug ones.
-            release { manifest.srcFile 'src/scoped/AndroidManifest.xml' }
-            debug { manifest.srcFile 'src/scoped/AndroidManifest.xml' }
         }
     }
 
