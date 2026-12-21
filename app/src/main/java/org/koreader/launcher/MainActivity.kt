@@ -145,7 +145,13 @@ class MainActivity : NativeActivity(), LuaInterface,
         Log.v(tag, String.format(Locale.US,
             "native orientation: %s", if (this.screenIsLandscape) "landscape" else "portrait"))
 
-        registerReceiver(event, event.filter)
+        // API 34+ requires an explicit export flag for runtime receivers. Exported, because
+        // ACTION_DOWNLOAD_COMPLETE comes from the DownloadManager provider (another uid).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(event, event.filter, Context.RECEIVER_EXPORTED)
+        } else {
+            registerReceiver(event, event.filter)
+        }
     }
 
     /* Called when the activity has become visible. */
